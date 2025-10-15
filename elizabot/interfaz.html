@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatBot con Juegos y Avatares</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+    .chat-container {
+      width: 90%;
+      max-width: 800px;
+      height: 90vh;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .chat-header {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      padding: 20px;
+      text-align: center;
+      color: white;
+      position: relative;
+    }
+    .chat-header h1 { font-size: 24px; margin-bottom: 5px; }
+    .chat-header p { opacity: 0.9; font-size: 14px; }
+    .chat-messages { flex: 1; padding: 20px; overflow-y: auto; scroll-behavior: smooth; }
+    .message { margin-bottom: 20px; display: flex; align-items: flex-end; animation: fadeIn 0.3s ease-in; }
+    @keyframes fadeIn { from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);} }
+    .message.user { justify-content: flex-end; }
+    .message-content { display: flex; align-items: flex-end; gap: 10px; max-width: 70%; }
+    .message.user .message-content { flex-direction: row-reverse; }
+    .message-avatar {
+      width: 35px; height: 35px; border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; color: white; flex-shrink: 0; overflow: hidden;
+    }
+    .message.bot .message-avatar { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); }
+    .message-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .message-bubble { padding: 12px 18px; border-radius: 18px; font-size: 14px; line-height: 1.4; }
+    .message.user .message-bubble { background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); color: white; border-radius: 18px 4px 18px 18px; }
+    .message.bot .message-bubble { background: #f1f3f4; color: #333; border-radius: 4px 18px 18px 18px; }
+    .typing-indicator { display: none; padding: 12px 18px; background: #f1f3f4; border-radius: 18px; margin: 0 20px 20px; max-width: 70%; }
+    .chat-input-container { padding: 20px; background: white; border-top: 1px solid #e0e0e0; }
+    .chat-input-form { display: flex; gap: 10px; align-items: center; }
+    .chat-input { flex: 1; padding: 12px 18px; border: 2px solid #e0e0e0; border-radius: 25px; outline: none; transition: border-color 0.3s ease; }
+    .chat-input:focus { border-color: #667eea; }
+    .send-button {
+      padding: 12px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white; border: none; border-radius: 25px; cursor: pointer; font-weight: 600;
+    }
+    .avatar-config {
+      position: absolute; top: 20px; right: 20px; display: flex; align-items: center; gap: 10px;
+    }
+    .avatar-preview {
+      width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.2);
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+      cursor: pointer; transition: transform 0.2s ease; overflow: hidden;
+    }
+    .avatar-preview:hover { transform: scale(1.1); }
+    .avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-modal {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7); display: none; justify-content: center;
+      align-items: center; z-index: 1000;
+    }
+    .avatar-modal.active { display: flex; }
+    .modal-content { background: white; padding: 30px; border-radius: 15px; text-align: center; }
+    .avatar-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin: 20px 0; }
+    .avatar-option {
+      width: 60px; height: 60px; border-radius: 50%; border: 3px solid #e0e0e0;
+      cursor: pointer; transition: all 0.2s ease; display: flex;
+      align-items: center; justify-content: center; font-size: 24px; overflow: hidden;
+    }
+    .avatar-option:hover { border-color: #667eea; transform: scale(1.1); }
+    .avatar-option.selected { border-color: #667eea; }
+    .avatar-option img { width: 100%; height: 100%; object-fit: cover; }
+    .modal-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+    .modal-btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; }
+    .modal-btn.primary { background: #667eea; color: white; }
+    .modal-btn.secondary { background: #e0e0e0; color: #333; }
+    .file-input { display: none; }
+    
+    /* Estilos para el modal del juego */
+    .game-modal {
+      position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%;
+      background-color: rgba(0, 0, 0, 0.6);
+      display: none; justify-content: center; align-items: center;
+    }
+    .game-modal-content {
+      background-color: #fefefe; border-radius: 15px; width: 90%;
+      max-width: 500px; height: 90%; max-height: 600px;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    .game-header {
+      padding: 10px 20px; background: #4facfe; color: white;
+      display: flex; justify-content: space-between; align-items: center; font-weight: bold;
+    }
+    .close-btn { color: white; font-size: 28px; background: none; border: none; cursor: pointer; }
+    #gameFrame { width: 100%; height: 100%; border: none; }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">
+      <h1>🤖 Asistente ChatBot</h1>
+      <p>¡Hola! Puedes pedirme jugar "tres en raya"</p>
+      <div class="avatar-config">
+        <div class="avatar-preview" id="userAvatarPreview" onclick="openAvatarModal()">👤</div>
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="typing-indicator" id="typingIndicator"></div>
+    <div class="chat-input-container">
+      <form class="chat-input-form" id="chatForm">
+        <input type="text" class="chat-input" id="messageInput" placeholder="Escribe tu mensaje aquí..." autocomplete="off" />
+        <button type="submit" class="send-button" id="sendButton">Enviar</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="avatar-modal" id="avatarModal">
+    <div class="modal-content">
+      <h3>Selecciona tu Avatar</h3>
+      <div class="avatar-options" id="avatarOptions">
+        <div class="avatar-option" data-avatar="👤">👤</div> <div class="avatar-option" data-avatar="👨">👨</div>
+        <div class="avatar-option" data-avatar="👩">👩</div> <div class="avatar-option" data-avatar="🧑">🧑</div>
+        <div class="avatar-option" data-avatar="🦸">🦸</div> <div class="avatar-option" data-avatar="👸">👸</div>
+      </div>
+      <input type="file" id="avatarFileInput" class="file-input" accept="image/*" onchange="handleAvatarUpload(event)" />
+      <button class="modal-btn primary" onclick="document.getElementById('avatarFileInput').click()">Subir Imagen</button>
+      <div class="modal-buttons">
+        <button class="modal-btn primary" onclick="saveAvatar()">Guardar</button>
+        <button class="modal-btn secondary" onclick="closeAvatarModal()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="game-modal" id="gameModal">
+    <div class="game-modal-content">
+      <div class="game-header">
+        <span id="gameTitle">Juego</span>
+        <button class="close-btn" onclick="closeGame()">×</button>
+      </div>
+      <iframe id="gameFrame" src=""></iframe>
+    </div>
+  </div>
+
+  <script src="elizabot.js"></script>
+  <script src="elizadata.js"></script>
+  <script>
+    const gameModal = document.getElementById('gameModal');
+    const gameFrame = document.getElementById('gameFrame');
+    const gameTitle = document.getElementById('gameTitle');
+
+    function openGame(gameUrl, title) {
+        gameFrame.src = gameUrl;
+        gameTitle.textContent = title;
+        gameModal.style.display = 'flex';
+    }
+
+    function closeGame() {
+        gameModal.style.display = 'none';
+        gameFrame.src = '';
+    }
+
+    class ChatBot {
+      constructor() {
+        this.chatMessages = document.getElementById('chatMessages');
+        this.messageInput = document.getElementById('messageInput');
+        this.chatForm = document.getElementById('chatForm');
+        this.typingIndicator = document.getElementById('typingIndicator');
+        this.eliza = new ElizaBot();
+
+        this.userAvatar = '👤';
+        this.botAvatar = '🤖';
+        this.selectedAvatar = '👤';
+        this.selectedAvatarType = 'emoji';
+        this.selectedAvatarData = null;
+        
+        this.init();
+      }
+
+      init() {
+        this.chatForm.addEventListener('submit', (e) => this.handleSubmit(e));
+        this.loadSavedAvatar();
+        this.setupAvatarOptions();
+        const initial = this.eliza.getInitial();
+        if (initial) this.addMessage(initial, 'bot');
+      }
+
+      handleSubmit(e) {
+        e.preventDefault();
+        const message = this.messageInput.value.trim();
+        if (!message) return;
+        
+        this.addMessage(message, 'user');
+        this.messageInput.value = '';
+
+        const lowerCaseMessage = message.toLowerCase();
+
+        if (lowerCaseMessage.includes('tres en raya') || lowerCaseMessage.includes('tres rayas') || lowerCaseMessage.includes('tic tac toe')) {
+          this.showTypingIndicator();
+          setTimeout(() => {
+            this.hideTypingIndicator();
+            this.addMessage("¡Claro! Abriendo el tres en raya.", 'bot');
+            openGame('tres-rayas.html', 'Juego: Tres en Raya');
+          }, 500);
+          return;
+        }
+
+        this.generateBotResponse(message);
+      }
+      
+      addMessage(text, sender) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${sender}`;
+        
+        let avatarContent = this.botAvatar;
+        if (sender === 'user') {
+            avatarContent = this.userAvatar.startsWith('data:') ? `<img src="${this.userAvatar}" alt="avatar">` : this.userAvatar;
+        }
+
+        messageDiv.innerHTML = `
+          <div class="message-content">
+            <div class="message-avatar">${avatarContent}</div>
+            <div class="message-bubble">${text}</div>
+          </div>`;
+        this.chatMessages.appendChild(messageDiv);
+        this.scrollToBottom();
+      }
+
+      generateBotResponse(userMessage) {
+        this.showTypingIndicator();
+        setTimeout(() => {
+          this.hideTypingIndicator();
+          const reply = this.eliza.transform(userMessage);
+          this.addMessage(reply, 'bot');
+        }, 800);
+      }
+      
+      setupAvatarOptions() {
+        const avatarOptions = document.querySelectorAll('.avatar-option');
+        avatarOptions.forEach(option => {
+          option.addEventListener('click', () => {
+            avatarOptions.forEach(opt => opt.classList.remove('selected'));
+            option.classList.add('selected');
+            this.selectedAvatar = option.dataset.avatar;
+            this.selectedAvatarType = 'emoji';
+            this.selectedAvatarData = null;
+          });
+        });
+      }
+
+      loadSavedAvatar() {
+        const preview = document.getElementById('userAvatarPreview');
+        if (this.userAvatar.startsWith('data:')) {
+            preview.innerHTML = `<img src="${this.userAvatar}" alt="avatar preview">`;
+        } else {
+            preview.textContent = this.userAvatar;
+        }
+      }
+
+      saveUserAvatar() {
+        if (this.selectedAvatarType === 'image' && this.selectedAvatarData) {
+            this.userAvatar = this.selectedAvatarData;
+        } else {
+            this.userAvatar = this.selectedAvatar;
+        }
+        this.loadSavedAvatar();
+      }
+
+      showTypingIndicator() { this.typingIndicator.style.display = 'block'; this.scrollToBottom(); }
+      hideTypingIndicator() { this.typingIndicator.style.display = 'none'; }
+      scrollToBottom() { this.chatMessages.scrollTop = this.chatMessages.scrollHeight; }
+    }
+
+    let chatBot;
+
+    function openAvatarModal(){ document.getElementById('avatarModal').classList.add('active'); }
+    function closeAvatarModal(){ document.getElementById('avatarModal').classList.remove('active'); }
+
+    function handleAvatarUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const avatarOptions = document.getElementById('avatarOptions');
+        const customOption = document.createElement('div');
+        customOption.className = 'avatar-option selected';
+        customOption.innerHTML = `<img src="${e.target.result}">`;
+
+        document.querySelectorAll('.avatar-option').forEach(opt => opt.classList.remove('selected'));
+        avatarOptions.appendChild(customOption);
+        
+        chatBot.selectedAvatarType = 'image';
+        chatBot.selectedAvatarData = e.target.result;
+
+        customOption.addEventListener('click', () => {
+            document.querySelectorAll('.avatar-option').forEach(opt => opt.classList.remove('selected'));
+            customOption.classList.add('selected');
+            chatBot.selectedAvatarType = 'image';
+            chatBot.selectedAvatarData = e.target.result;
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveAvatar(){ 
+        chatBot.saveUserAvatar(); 
+        closeAvatarModal(); 
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { chatBot = new ChatBot(); });
+  </script>
+</body>
+</html>
